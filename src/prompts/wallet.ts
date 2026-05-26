@@ -15,14 +15,14 @@ export async function promptWalletMethod(): Promise<string> {
       { name: 'Private key/JWK string', value: 'string' },
       { name: 'Environment variable (DEPLOY_KEY)', value: 'env' },
     ],
-    message: 'How do you want to provide your wallet?',
+    message: 'How do you want to provide your upload wallet?',
   })
 }
 
 export async function promptWalletFile(): Promise<string> {
   return input({
     default: './wallet.json',
-    message: 'Enter wallet file path:',
+    message: 'Enter upload wallet file path:',
     validate: validateFileExists,
   })
 }
@@ -43,11 +43,11 @@ export async function promptSignerType(): Promise<string> {
       { name: 'KYVE', value: 'kyve' },
     ],
     default: 'arweave',
-    message: 'Select signer type:',
+    message: 'Select upload wallet signer type:',
   })
 }
 
-export async function getWalletConfig(): Promise<WalletConfig> {
+export async function getUploadWalletConfig(): Promise<WalletConfig> {
   const method = (await promptWalletMethod()) as 'env' | 'file' | 'string'
 
   const config: WalletConfig = { method }
@@ -59,4 +59,14 @@ export async function getWalletConfig(): Promise<WalletConfig> {
   }
 
   return config
+}
+
+/** @deprecated Use getUploadWalletConfig instead */
+export const getWalletConfig = getUploadWalletConfig
+
+export async function promptArnsWallet(): Promise<string> {
+  return input({
+    message: 'Enter your Solana private key (base58) for ArNS operations:',
+    required: true,
+  })
 }

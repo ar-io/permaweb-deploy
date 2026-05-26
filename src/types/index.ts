@@ -3,15 +3,16 @@ import type { Flag } from '@oclif/core/lib/interfaces'
 export type SignerType = 'arweave' | 'ethereum' | 'kyve' | 'polygon'
 
 export interface DeployOptions {
-  'ario-process': string
   'arns-name'?: string
+  'arns-wallet'?: string
   'deploy-file': string
   'deploy-folder': string
   'private-key': string
   'sig-type': SignerType
+  'solana-rpc-url': string
   'ttl-seconds': string
   undername: string
-  wallet: string
+  'upload-wallet': string
 }
 
 export type DeployFlags = Partial<Record<keyof DeployOptions, Flag<string>>>

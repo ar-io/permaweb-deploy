@@ -1,12 +1,11 @@
-import { ARIO_MAINNET_PROCESS_ID, ARIO_TESTNET_PROCESS_ID } from '@ar.io/sdk'
 import { confirm, input, select } from '@inquirer/prompts'
 
-import { validateArioProcess, validateArnsName, validateTtl } from '../utils/validators.js'
+import { validateArnsName, validateSolanaRpcUrl, validateTtl } from '../utils/validators.js'
 
 export interface AdvancedOptions {
-  arioProcess: string
   maxTokenAmount?: string
   onDemand?: string
+  solanaRpcUrl: string
   ttlSeconds: string
   undername: string
 }
@@ -34,25 +33,27 @@ export async function promptTtl(): Promise<string> {
   })
 }
 
-export async function promptArioProcess(): Promise<string> {
+export async function promptSolanaRpcUrl(): Promise<string> {
   const networkChoice = await select({
     choices: [
       { name: 'Mainnet', value: 'mainnet' },
-      { name: 'Testnet', value: 'testnet' },
-      { name: 'Custom Process ID', value: 'custom' },
+      { name: 'Devnet', value: 'devnet' },
+      { name: 'Custom RPC URL', value: 'custom' },
     ],
     default: 'mainnet',
-    message: 'Select ARIO network:',
+    message: 'Select Solana network:',
   })
 
   if (networkChoice === 'custom') {
     return input({
-      message: 'Enter ARIO process ID:',
-      validate: validateArioProcess,
+      message: 'Enter Solana RPC URL:',
+      validate: validateSolanaRpcUrl,
     })
   }
 
-  return networkChoice === 'mainnet' ? ARIO_MAINNET_PROCESS_ID : ARIO_TESTNET_PROCESS_ID
+  return networkChoice === 'mainnet'
+    ? 'https://api.mainnet-beta.solana.com'
+    : 'https://api.devnet.solana.com'
 }
 
 export async function promptAdvancedOptions(): Promise<AdvancedOptions | null> {
@@ -67,9 +68,8 @@ export async function promptAdvancedOptions(): Promise<AdvancedOptions | null> {
 
   const undername = await promptUndername()
   const ttlSeconds = await promptTtl()
-  const arioProcess = await promptArioProcess()
+  const solanaRpcUrl = await promptSolanaRpcUrl()
 
-  // On-demand payment options
   const wantsOnDemand = await confirm({
     default: false,
     message: 'Enable on-demand payment?',
@@ -101,9 +101,9 @@ export async function promptAdvancedOptions(): Promise<AdvancedOptions | null> {
   }
 
   return {
-    arioProcess,
     maxTokenAmount,
     onDemand,
+    solanaRpcUrl,
     ttlSeconds,
     undername,
   }

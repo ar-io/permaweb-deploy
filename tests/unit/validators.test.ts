@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  validateArioProcess,
   validateArnsName,
   validateFileExists,
   validateFolderExists,
+  validateSolanaRpcUrl,
   validateTtl,
 } from '../../src/utils/validators.js'
 
@@ -36,16 +36,16 @@ describe('Validator Unit Tests', () => {
     })
   })
 
-  describe('validateArioProcess', () => {
-    it('should accept valid arweave transaction IDs', () => {
-      const validId = 'xU9zFkq3X2ZQ6olwNVvr1vUWIjc3kXTWr7xKQD6dh10'
-      expect(validateArioProcess(validId)).toBe(true)
+  describe('validateSolanaRpcUrl', () => {
+    it('should accept valid URLs', () => {
+      expect(validateSolanaRpcUrl('https://api.mainnet-beta.solana.com')).toBe(true)
+      expect(validateSolanaRpcUrl('https://api.devnet.solana.com')).toBe(true)
+      expect(validateSolanaRpcUrl('http://localhost:8899')).toBe(true)
     })
 
-    it('should reject invalid transaction IDs', () => {
-      expect(validateArioProcess('short')).toMatch(/valid Arweave transaction ID/)
-      expect(validateArioProcess('')).toMatch(/valid Arweave transaction ID/)
-      expect(validateArioProcess('a'.repeat(50))).toMatch(/valid Arweave transaction ID/)
+    it('should reject invalid URLs', () => {
+      expect(validateSolanaRpcUrl('not-a-url')).toBe('Must be a valid URL')
+      expect(validateSolanaRpcUrl('')).toBe('Must be a valid URL')
     })
   })
 

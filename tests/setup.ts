@@ -3,6 +3,11 @@ import { afterAll, afterEach, beforeAll } from 'vitest'
 
 import { turboHandlers } from './mocks/turbo-handlers.js'
 
+// @solana/kit checks globalThis.isSecureContext before performing Web Crypto
+// operations. Vite resolves to the browser bundle which includes this guard,
+// but Node.js always has crypto.subtle available.
+globalThis.isSecureContext = true
+
 /**
  * Enable verbose logging for MSW requests
  * Set to true to see all intercepted requests

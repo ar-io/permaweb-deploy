@@ -1,16 +1,14 @@
-import { ARIO_MAINNET_PROCESS_ID } from '@ar.io/sdk'
 import { Flags } from '@oclif/core'
 
-import { promptArioProcess, promptArnsName } from '../prompts/arns.js'
+import { promptArnsName } from '../prompts/arns.js'
 import { promptDeployTarget } from '../prompts/deployment.js'
 import { promptSignerType } from '../prompts/wallet.js'
 import { createFlagConfig, type ResolvedConfig } from '../utils/config-resolver.js'
 import { TTL_MAX, TTL_MIN } from '../utils/constants.js'
 import {
-  resolveArioProcess,
-  validateArioProcess,
   validateFileExists,
   validateFolderExists,
+  validateSolanaRpcUrl,
   validateTtl,
   validateUndername,
 } from '../utils/validators.js'
@@ -21,23 +19,6 @@ import { DEFAULT_CACHE_MAX_ENTRIES } from './cache.js'
  * Each flag includes its oclif definition and optional prompt function
  */
 export const globalFlags = {
-  arioProcess: createFlagConfig<string>({
-    flag: Flags.string({
-      char: 'p',
-      default: ARIO_MAINNET_PROCESS_ID,
-      description: 'The ARIO process to use (mainnet, testnet, or process ID)',
-      async parse(input) {
-        const validation = validateArioProcess(input)
-        if (validation !== true) {
-          throw new Error(validation)
-        }
-
-        return resolveArioProcess(input)
-      },
-      required: false,
-    }),
-    prompt: promptArioProcess,
-  }),
   arnsName: createFlagConfig<string>({
     flag: Flags.string({
       char: 'n',
@@ -157,8 +138,9 @@ export const globalFlags = {
   privateKey: createFlagConfig<string | undefined>({
     flag: Flags.string({
       char: 'k',
-      description: 'Private key or JWK JSON string (alternative to --wallet)',
-      exclusive: ['wallet'],
+      description:
+        'Private key or JWK JSON string for the upload wallet (alternative to --upload-wallet)',
+      exclusive: ['upload-wallet'],
       required: false,
     }),
   }),
@@ -166,11 +148,26 @@ export const globalFlags = {
     flag: Flags.string({
       char: 's',
       default: 'arweave',
-      description: 'Signer type for deployment',
+      description: 'Signer type for the upload wallet',
       options: ['arweave', 'ethereum', 'polygon', 'kyve'],
       required: false,
     }),
     prompt: promptSignerType,
+  }),
+  solanaRpcUrl: createFlagConfig<string>({
+    flag: Flags.string({
+      default: 'https://api.mainnet-beta.solana.com',
+      description: 'Solana RPC URL for ArNS operations',
+      async parse(input) {
+        const validation = validateSolanaRpcUrl(input)
+        if (validation !== true) {
+          throw new Error(validation)
+        }
+
+        return input
+      },
+      required: false,
+    }),
   }),
   ttlSeconds: createFlagConfig<string>({
     flag: Flags.string({
@@ -227,10 +224,10 @@ export const globalFlags = {
       required: false,
     }),
   }),
-  wallet: createFlagConfig<string | undefined>({
+  uploadWallet: createFlagConfig<string | undefined>({
     flag: Flags.string({
       char: 'w',
-      description: 'Path to wallet file (JWK for Arweave, private key for others)',
+      description: 'Path to wallet file for uploads (JWK for Arweave, private key for others)',
       exclusive: ['private-key'],
       async parse(input) {
         const validation = validateFileExists(input)
@@ -243,15 +240,31 @@ export const globalFlags = {
       required: false,
     }),
   }),
+  arnsWallet: createFlagConfig<string | undefined>({
+    flag: Flags.string({
+      description:
+        'Solana private key (base58) for ArNS operations. Can also be set via ARNS_WALLET env var.',
+      required: false,
+    }),
+  }),
+  devnet: createFlagConfig<boolean>({
+    flag: Flags.boolean({
+      default: false,
+      description:
+        'Use Solana devnet for ArNS operations (overrides --solana-rpc-url)',
+      required: false,
+    }),
+  }),
 }
 
 /**
  * Complete set of flags for the deploy command
  */
 export const deployFlags = {
-  'ario-process': globalFlags.arioProcess.flag,
   'arns-name': globalFlags.arnsName.flag,
+  'arns-wallet': globalFlags.arnsWallet.flag,
   'dedupe-cache-max-entries': globalFlags.dedupeCacheMaxEntries.flag,
+  devnet: globalFlags.devnet.flag,
   'deploy-file': globalFlags.deployFile.flag,
   'deploy-folder': globalFlags.deployFolder.flag,
   'hyperbeam-ao-state-url': globalFlags.hyperbeamAoStateUrl.flag,
@@ -265,20 +278,23 @@ export const deployFlags = {
   'on-demand': globalFlags.onDemand.flag,
   'private-key': globalFlags.privateKey.flag,
   'sig-type': globalFlags.sigType.flag,
+  'solana-rpc-url': globalFlags.solanaRpcUrl.flag,
   'ttl-seconds': globalFlags.ttlSeconds.flag,
   undername: globalFlags.undername.flag,
+  'upload-wallet': globalFlags.uploadWallet.flag,
   uploader: globalFlags.uploader.flag,
   'uploader-type': globalFlags.uploaderType.flag,
   'use-arns': globalFlags.useArns.flag,
-  wallet: globalFlags.wallet.flag,
 }
 
 /**
  * ArNS-specific flags (subset of deploy flags)
  */
 export const arnsFlags = {
-  'ario-process': globalFlags.arioProcess.flag,
   'arns-name': globalFlags.arnsName.flag,
+  'arns-wallet': globalFlags.arnsWallet.flag,
+  devnet: globalFlags.devnet.flag,
+  'solana-rpc-url': globalFlags.solanaRpcUrl.flag,
   'ttl-seconds': globalFlags.ttlSeconds.flag,
   undername: globalFlags.undername.flag,
 }
@@ -287,20 +303,22 @@ export const arnsFlags = {
  * Wallet/authentication flags (subset of deploy flags)
  */
 export const walletFlags = {
+  'arns-wallet': globalFlags.arnsWallet.flag,
   'private-key': globalFlags.privateKey.flag,
   'sig-type': globalFlags.sigType.flag,
-  wallet: globalFlags.wallet.flag,
+  'upload-wallet': globalFlags.uploadWallet.flag,
 }
 
 /**
  * Deploy command configuration type
  */
 export interface DeployConfig {
-  'ario-process': string
   'arns-name'?: string
+  'arns-wallet'?: string
   'dedupe-cache-max-entries': number
   'deploy-file'?: string
   'deploy-folder': string
+  devnet: boolean
   'hyperbeam-ao-state-url': string
   'hyperbeam-auto-fund': boolean
   'hyperbeam-fund-amount'?: string
@@ -312,12 +330,13 @@ export interface DeployConfig {
   'on-demand'?: string
   'private-key'?: string
   'sig-type': string
+  'solana-rpc-url': string
   'ttl-seconds': string
   undername: string
+  'upload-wallet'?: string
   'use-arns': boolean
   uploader?: string
   'uploader-type': string
-  wallet?: string
 }
 
 /**
@@ -325,9 +344,10 @@ export interface DeployConfig {
  * Maps kebab-case flag names to their camelCase globalFlags definitions
  */
 export const deployFlagConfigs = {
-  'ario-process': globalFlags.arioProcess,
   'arns-name': globalFlags.arnsName,
+  'arns-wallet': globalFlags.arnsWallet,
   'dedupe-cache-max-entries': globalFlags.dedupeCacheMaxEntries,
+  devnet: globalFlags.devnet,
   'deploy-file': globalFlags.deployFile,
   'deploy-folder': globalFlags.deployFolder,
   'hyperbeam-ao-state-url': globalFlags.hyperbeamAoStateUrl,
@@ -341,12 +361,13 @@ export const deployFlagConfigs = {
   'on-demand': globalFlags.onDemand,
   'private-key': globalFlags.privateKey,
   'sig-type': globalFlags.sigType,
+  'solana-rpc-url': globalFlags.solanaRpcUrl,
   'ttl-seconds': globalFlags.ttlSeconds,
   undername: globalFlags.undername,
+  'upload-wallet': globalFlags.uploadWallet,
   uploader: globalFlags.uploader,
   'uploader-type': globalFlags.uploaderType,
   'use-arns': globalFlags.useArns,
-  wallet: globalFlags.wallet,
 } as const
 
 /**
@@ -367,9 +388,9 @@ export const uploadFlagConfigs = {
   'on-demand': globalFlags.onDemand,
   'private-key': globalFlags.privateKey,
   'sig-type': globalFlags.sigType,
+  'upload-wallet': globalFlags.uploadWallet,
   uploader: globalFlags.uploader,
   'uploader-type': globalFlags.uploaderType,
-  wallet: globalFlags.wallet,
 } as const
 
 export type UploadConfig = ResolvedConfig<typeof uploadFlagConfigs>

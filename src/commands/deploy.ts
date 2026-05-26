@@ -1,21 +1,31 @@
 import fs from 'node:fs'
 
-import { ANT, AOProcess, ARIO } from '@ar.io/sdk'
+import { ANT, ARIO } from '@ar.io/sdk'
 import { Command } from '@oclif/core'
-import { connect } from '@permaweb/aoconnect'
+import { createSolanaRpc, createSolanaRpcSubscriptions } from '@solana/kit'
 import ora from 'ora'
 
 import { type DeployConfig, deployFlagConfigs } from '../constants/flags.js'
 import { promptAdvancedOptions } from '../prompts/arns.js'
-import { getWalletConfig } from '../prompts/wallet.js'
-import type { SignerType } from '../types/index.js'
+import { getUploadWalletConfig } from '../prompts/wallet.js'
 import { chalk } from '../utils/chalk.js'
 import { extractFlags, resolveConfig } from '../utils/config-resolver.js'
 import { type DisplayRow, formatDisplayRows, formatUploadError } from '../utils/display.js'
 import { hyperbeamBundlerLink } from '../utils/hyperbeam-uploader.js'
 import { expandPath } from '../utils/path.js'
-import { createSigner } from '../utils/signer.js'
+import { createSolanaSigner } from '../utils/signer.js'
 import { runUploadWorkflow } from '../workflows/upload-workflow.js'
+
+function wsUrlFromRpcUrl(rpcUrl: string): string {
+  const url = new URL(rpcUrl)
+  const isLocalhost = url.hostname === 'localhost' || url.hostname === '127.0.0.1'
+  if (isLocalhost && url.port === '8899') {
+    url.port = '8900'
+  }
+
+  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
+  return url.toString()
+}
 
 export default class Deploy extends Command {
   static override args = {}
@@ -23,12 +33,13 @@ export default class Deploy extends Command {
   static override description = 'Deploy an application to the permaweb with optional ArNS update'
 
   static override examples = [
-    '<%= config.bin %> deploy --wallet ./wallet.json',
-    '<%= config.bin %> deploy --wallet ./wallet.json --deploy-folder ./dist',
-    '<%= config.bin %> deploy --wallet ./wallet.json --deploy-file ./dist/index.html',
-    '<%= config.bin %> deploy --wallet ./wallet.json --uploader-type hyperbeam --uploader https://hyperbeam.example.com',
-    '<%= config.bin %> deploy --wallet ./wallet.json --use-arns --arns-name my-app',
-    '<%= config.bin %> deploy --wallet ./wallet.json --use-arns --arns-name my-app --undername staging',
+    '<%= config.bin %> deploy --upload-wallet ./wallet.json',
+    '<%= config.bin %> deploy --upload-wallet ./wallet.json --deploy-folder ./dist',
+    '<%= config.bin %> deploy --upload-wallet ./wallet.json --deploy-file ./dist/index.html',
+    '<%= config.bin %> deploy --upload-wallet ./wallet.json --uploader-type hyperbeam --uploader https://hyperbeam.example.com',
+    '<%= config.bin %> deploy --upload-wallet ./wallet.json --arns-wallet <base58-key> --use-arns --arns-name my-app',
+    '<%= config.bin %> deploy --upload-wallet ./wallet.json --arns-wallet <base58-key> --use-arns --arns-name my-app --undername staging',
+    '<%= config.bin %> deploy --upload-wallet ./wallet.json --arns-wallet <base58-key> --use-arns --arns-name my-app --devnet',
   ]
 
   static override flags = extractFlags(deployFlagConfigs)
@@ -50,16 +61,16 @@ export default class Deploy extends Command {
 
       let walletConfig: { privateKey?: string; wallet?: string } = {
         privateKey: baseConfig['private-key'],
-        wallet: baseConfig.wallet,
+        wallet: baseConfig['upload-wallet'],
       }
 
       const shouldPromptWallet =
-        !baseConfig.wallet &&
+        !baseConfig['upload-wallet'] &&
         !baseConfig['private-key'] &&
         (interactive || !process.env.DEPLOY_KEY?.trim())
 
       if (shouldPromptWallet) {
-        const config = await getWalletConfig()
+        const config = await getUploadWalletConfig()
         walletConfig = {
           privateKey: config.privateKey,
           wallet: config.wallet,
@@ -68,9 +79,9 @@ export default class Deploy extends Command {
 
       let advancedOptions:
         | {
-            arioProcess: string
             maxTokenAmount?: string
             onDemand?: string
+            solanaRpcUrl: string
             ttlSeconds: string
             undername: string
           }
@@ -85,12 +96,18 @@ export default class Deploy extends Command {
         ? 0
         : baseConfig['dedupe-cache-max-entries']
 
+      const isDevnet = baseConfig.devnet
+      const resolvedRpcUrl = isDevnet
+        ? 'https://api.devnet.solana.com'
+        : advancedOptions?.solanaRpcUrl || baseConfig['solana-rpc-url']
+
       const deployConfig: DeployConfig = {
-        'ario-process': advancedOptions?.arioProcess || baseConfig['ario-process'],
         'arns-name': baseConfig['arns-name'],
+        'arns-wallet': baseConfig['arns-wallet'],
         'dedupe-cache-max-entries': effectiveCacheMaxEntries,
         'deploy-file': baseConfig['deploy-file'],
         'deploy-folder': baseConfig['deploy-folder'],
+        devnet: isDevnet,
         'hyperbeam-ao-state-url': baseConfig['hyperbeam-ao-state-url'],
         'hyperbeam-auto-fund': baseConfig['hyperbeam-auto-fund'],
         'hyperbeam-fund-amount': baseConfig['hyperbeam-fund-amount'],
@@ -102,12 +119,13 @@ export default class Deploy extends Command {
         'on-demand': advancedOptions?.onDemand || baseConfig['on-demand'],
         'private-key': walletConfig.privateKey,
         'sig-type': baseConfig['sig-type'],
+        'solana-rpc-url': resolvedRpcUrl,
         'ttl-seconds': advancedOptions?.ttlSeconds || baseConfig['ttl-seconds'],
         undername: advancedOptions?.undername || baseConfig.undername,
+        'upload-wallet': walletConfig.wallet,
         uploader: baseConfig.uploader,
         'uploader-type': baseConfig['uploader-type'],
         'use-arns': useArns,
-        wallet: walletConfig.wallet,
       }
 
       if (interactive) {
@@ -115,10 +133,10 @@ export default class Deploy extends Command {
       }
 
       let deployKey: string
-      if (deployConfig.wallet) {
-        const walletPath = expandPath(deployConfig.wallet)
+      if (deployConfig['upload-wallet']) {
+        const walletPath = expandPath(deployConfig['upload-wallet'])
         if (!fs.existsSync(walletPath)) {
-          this.error(`Wallet file [${deployConfig.wallet}] does not exist`)
+          this.error(`Wallet file [${deployConfig['upload-wallet']}] does not exist`)
         }
 
         const walletContent = fs.readFileSync(walletPath, 'utf8')
@@ -135,7 +153,7 @@ export default class Deploy extends Command {
         deployKey = process.env.DEPLOY_KEY || ''
         if (!deployKey) {
           this.error(
-            'DEPLOY_KEY environment variable not set. Use --wallet, --private-key, or set DEPLOY_KEY',
+            'DEPLOY_KEY environment variable not set. Use --upload-wallet, --private-key, or set DEPLOY_KEY',
           )
         }
       }
@@ -182,29 +200,31 @@ export default class Deploy extends Command {
           return
         }
 
-        const arioProcess = deployConfig['ario-process']
         const arnsName = deployConfig['arns-name']
         if (!arnsName) {
           this.error('--use-arns requires --arns-name')
         }
 
+        const arnsWalletKey =
+          deployConfig['arns-wallet'] || process.env.ARNS_WALLET || ''
+        if (!arnsWalletKey) {
+          this.error(
+            'ArNS operations require a Solana private key. Use --arns-wallet <base58-key> or set the ARNS_WALLET environment variable.',
+          )
+        }
+
         const spinner = ora()
 
+        spinner.start('Initializing Solana signer')
+        const solanaSigner = await createSolanaSigner(arnsWalletKey)
+        spinner.succeed('Solana signer initialized')
+
+        const rpcUrl = deployConfig['solana-rpc-url']
+        const rpc = createSolanaRpc(rpcUrl)
+        const rpcSubscriptions = createSolanaRpcSubscriptions(wsUrlFromRpcUrl(rpcUrl))
+
         spinner.start('Initializing ARIO')
-
-        const ao = connect({
-          CU_URL: 'https://cu.ardrive.io',
-          MODE: 'legacy',
-          MU_URL: 'https://mu.ao-testnet.xyz',
-        })
-
-        const ario = ARIO.init({
-          process: new AOProcess({
-            ao,
-            processId: arioProcess,
-          }),
-        })
-
+        const ario = ARIO.init({ rpc })
         spinner.succeed('ARIO initialized')
 
         spinner.start(`Fetching ArNS record for ${chalk.yellow(arnsName)}`)
@@ -222,32 +242,18 @@ export default class Deploy extends Command {
         this.log('')
 
         spinner.start('Updating ANT record')
-        const { signer } = createSigner(deployConfig['sig-type'] as SignerType, deployKey)
-        const ant = ANT.init({ processId: arnsNameRecord.processId, signer })
+        const ant = await ANT.init({
+          processId: arnsNameRecord.processId,
+          rpc,
+          rpcSubscriptions,
+          signer: solanaSigner,
+        })
 
-        await ant.setRecord(
-          {
-            transactionId: txOrManifestId,
-            ttlSeconds: Number.parseInt(deployConfig['ttl-seconds'], 10),
-            undername: deployConfig.undername,
-          },
-          {
-            tags: [
-              {
-                name: 'App-Name',
-                value: 'Permaweb-Deploy',
-              },
-              ...(process.env.GITHUB_SHA
-                ? [
-                    {
-                      name: 'GIT-HASH',
-                      value: process.env.GITHUB_SHA,
-                    },
-                  ]
-                : []),
-            ],
-          },
-        )
+        await ant.setRecord({
+          transactionId: txOrManifestId,
+          ttlSeconds: Number.parseInt(deployConfig['ttl-seconds'], 10),
+          undername: deployConfig.undername,
+        })
 
         spinner.succeed('ANT record updated')
 
@@ -276,7 +282,7 @@ export default class Deploy extends Command {
           ['ArNS Name', chalk.yellow(arnsName)],
           ['Undername', chalk.yellow(deployConfig.undername)],
           ['ANT', chalk.cyan(arnsNameRecord.processId)],
-          ['ARIO Process', chalk.gray(arioProcess)],
+          ['Solana RPC', chalk.gray(rpcUrl)],
           ['TTL Seconds', chalk.blue(deployConfig['ttl-seconds'])],
           ['Arweave URL', chalk.yellow(`https://arweave.net/${txOrManifestId}`)],
         )

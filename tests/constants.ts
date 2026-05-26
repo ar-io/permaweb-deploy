@@ -18,3 +18,10 @@ export const TEST_ARWEAVE_WALLET = JSON.parse(
  */
 export const TEST_ETH_PRIVATE_KEY =
   '0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+
+/**
+ * Test Solana private key (base58)
+ * This is a deterministic 64-byte keypair encoded in base58 - DO NOT use for real transactions
+ */
+export const TEST_SOLANA_PRIVATE_KEY =
+  '4RmLU3LrC7SryiCMEaSJ2YwHExbPPhFUqjUw9RJxfUiRsCibdUQw4DeYPQbYuMJMjfaXHPY7h9wXHpBdM6yAKqDL'

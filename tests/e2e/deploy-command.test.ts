@@ -2,7 +2,7 @@ import { runCommand } from '@oclif/test'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { TEST_ETH_PRIVATE_KEY } from '../constants.js'
+import { TEST_ETH_PRIVATE_KEY, TEST_SOLANA_PRIVATE_KEY } from '../constants.js'
 import { mockInsufficientBalance } from '../mocks/turbo-handlers.js'
 import { server } from '../setup.js'
 
@@ -24,7 +24,7 @@ describe(
         'deploy',
         '--deploy-file',
         './tests/fixtures/test-app/index.html',
-        '--wallet',
+        '--upload-wallet',
         './tests/fixtures/test_wallet.json',
         '--no-dedupe',
       ])
@@ -37,7 +37,7 @@ describe(
         'deploy',
         '--deploy-folder',
         './tests/fixtures/test-app',
-        '--wallet',
+        '--upload-wallet',
         './tests/fixtures/test_wallet.json',
         '--arns-name',
         'test-app',
@@ -53,31 +53,12 @@ describe(
       expect(error?.message).toMatch(/ario|base-eth/)
     })
 
-    it('should reject invalid ario-process', async () => {
-      const result = await runCommand([
-        'deploy',
-        '--deploy-folder',
-        './tests/fixtures/test-app',
-        '--wallet',
-        './tests/fixtures/test_wallet.json',
-        '--arns-name',
-        'test-app',
-        '--undername',
-        '@',
-        '--ario-process',
-        'invalid',
-      ])
-
-      expect(result.error).toBeDefined()
-      expect(result.error?.message).toMatch(/valid Arweave transaction ID/)
-    })
-
     it('should reject invalid dedupe-cache-max-entries', async () => {
       const result = await runCommand([
         'deploy',
         '--deploy-folder',
         './tests/fixtures/test-app',
-        '--wallet',
+        '--upload-wallet',
         './tests/fixtures/test_wallet.json',
         '--arns-name',
         'test-app',
@@ -96,14 +77,11 @@ describe(
         'deploy',
         '--deploy-folder',
         './tests/fixtures/test-app',
-        '--wallet',
+        '--upload-wallet',
         './tests/fixtures/test_wallet.json',
-        '--arns-name',
-        'test-app',
-        '--undername',
-        '@',
         '--dedupe-cache-max-entries',
         '50',
+        '--no-dedupe',
       ])
 
       expect(result.error).toBeUndefined()
@@ -114,12 +92,8 @@ describe(
         'deploy',
         '--deploy-folder',
         './tests/fixtures/test-app',
-        '--wallet',
+        '--upload-wallet',
         './tests/fixtures/test_wallet.json',
-        '--arns-name',
-        'test-app',
-        '--undername',
-        '@',
         '--no-dedupe',
       ])
 
@@ -131,17 +105,62 @@ describe(
         'deploy',
         '--deploy-folder',
         './tests/fixtures/test-app',
-        '--wallet',
+        '--upload-wallet',
         './tests/fixtures/test_wallet.json',
-        '--arns-name',
-        'test-app',
-        '--undername',
-        '@',
         '--dedupe-cache-max-entries',
         '0',
       ])
 
       expect(result.error).toBeUndefined()
+    })
+
+    it('should require --arns-wallet for ArNS operations', async () => {
+      const result = await runCommand([
+        'deploy',
+        '--deploy-folder',
+        './tests/fixtures/test-app',
+        '--upload-wallet',
+        './tests/fixtures/test_wallet.json',
+        '--arns-name',
+        'test-app',
+        '--undername',
+        '@',
+      ])
+
+      expect(result.error).toBeDefined()
+      expect(result.error?.message).toMatch(/Solana private key/)
+    })
+
+    it('should accept --arns-wallet with a valid Solana key', async () => {
+      server.use(
+        http.post('https://mock-solana-rpc.test', () =>
+          HttpResponse.json({
+            id: 1,
+            jsonrpc: '2.0',
+            result: { context: { slot: 1 }, value: null },
+          }),
+        ),
+      )
+
+      const result = await runCommand([
+        'deploy',
+        '--deploy-folder',
+        './tests/fixtures/test-app',
+        '--upload-wallet',
+        './tests/fixtures/test_wallet.json',
+        '--arns-wallet',
+        TEST_SOLANA_PRIVATE_KEY,
+        '--arns-name',
+        'test-app',
+        '--undername',
+        '@',
+        '--solana-rpc-url',
+        'https://mock-solana-rpc.test',
+      ])
+
+      expect(result.error).toBeDefined()
+      expect(result.error?.message).not.toMatch(/Solana private key/)
+      expect(result.error?.message).toMatch(/does not exist/)
     })
 
     describe('hyperbeam uploader', () => {
@@ -184,7 +203,7 @@ describe(
           'upload',
           '--deploy-file',
           './tests/fixtures/test-app/index.html',
-          '--wallet',
+          '--upload-wallet',
           './tests/fixtures/test_wallet.json',
           '--uploader-type',
           'hyperbeam',
@@ -204,7 +223,7 @@ describe(
           'upload',
           '--deploy-file',
           './tests/fixtures/test-app/index.html',
-          '--wallet',
+          '--upload-wallet',
           './tests/fixtures/test_wallet.json',
           '--uploader-type',
           'hyperbeam',
@@ -225,7 +244,7 @@ describe(
           'upload',
           '--deploy-file',
           './tests/fixtures/test-app/index.html',
-          '--wallet',
+          '--upload-wallet',
           './tests/fixtures/test_wallet.json',
           '--uploader-type',
           'hyperbeam',
@@ -256,7 +275,7 @@ describe(
           'upload',
           '--deploy-file',
           './tests/fixtures/test-app/index.html',
-          '--wallet',
+          '--upload-wallet',
           './tests/fixtures/test_wallet.json',
           '--uploader-type',
           'hyperbeam',
@@ -279,12 +298,9 @@ describe(
             'deploy',
             '--deploy-folder',
             './tests/fixtures/test-app',
-            '--wallet',
+            '--upload-wallet',
             './tests/fixtures/test_wallet.json',
-            '--arns-name',
-            'test-app',
-            '--undername',
-            '@',
+            '--no-dedupe',
           ])
 
           expect(result.error).toBeUndefined()
@@ -295,16 +311,13 @@ describe(
             'deploy',
             '--deploy-folder',
             './tests/fixtures/test-app',
-            '--wallet',
+            '--upload-wallet',
             './tests/fixtures/test_wallet.json',
-            '--arns-name',
-            'test-app',
-            '--undername',
-            '@',
             '--on-demand',
             'ario',
             '--max-token-amount',
             '1.5',
+            '--no-dedupe',
           ])
 
           expect(result.error).toBeUndefined()
@@ -315,16 +328,13 @@ describe(
             'deploy',
             '--deploy-folder',
             './tests/fixtures/test-app',
-            '--wallet',
+            '--upload-wallet',
             './tests/fixtures/test_wallet.json',
-            '--arns-name',
-            'test-app',
-            '--undername',
-            '@',
             '--on-demand',
             'base-eth',
             '--max-token-amount',
             '2.0',
+            '--no-dedupe',
           ])
 
           expect(result.error).toBeUndefined()
@@ -337,12 +347,9 @@ describe(
             'deploy',
             '--deploy-file',
             './tests/fixtures/test-app/index.html',
-            '--wallet',
+            '--upload-wallet',
             './tests/fixtures/test_wallet.json',
-            '--arns-name',
-            'test-app',
-            '--undername',
-            '@',
+            '--no-dedupe',
           ])
 
           expect(result.error).toBeUndefined()
@@ -353,16 +360,13 @@ describe(
             'deploy',
             '--deploy-file',
             './tests/fixtures/test-app/index.html',
-            '--wallet',
+            '--upload-wallet',
             './tests/fixtures/test_wallet.json',
-            '--arns-name',
-            'test-app',
-            '--undername',
-            '@',
             '--on-demand',
             'ario',
             '--max-token-amount',
             '1.0',
+            '--no-dedupe',
           ])
 
           expect(result.error).toBeUndefined()
@@ -373,16 +377,13 @@ describe(
             'deploy',
             '--deploy-file',
             './tests/fixtures/test-app/index.html',
-            '--wallet',
+            '--upload-wallet',
             './tests/fixtures/test_wallet.json',
-            '--arns-name',
-            'test-app',
-            '--undername',
-            '@',
             '--on-demand',
             'base-eth',
             '--max-token-amount',
             '0.3',
+            '--no-dedupe',
           ])
 
           expect(result.error).toBeUndefined()
@@ -401,10 +402,7 @@ describe(
             'ethereum',
             '--private-key',
             TEST_ETH_PRIVATE_KEY,
-            '--arns-name',
-            'test-app',
-            '--undername',
-            '@',
+            '--no-dedupe',
           ])
 
           expect(result.error).toBeUndefined()
@@ -419,14 +417,11 @@ describe(
             'ethereum',
             '--private-key',
             TEST_ETH_PRIVATE_KEY,
-            '--arns-name',
-            'test-app',
-            '--undername',
-            '@',
             '--on-demand',
             'base-eth',
             '--max-token-amount',
             '0.5',
+            '--no-dedupe',
           ])
 
           expect(result.error).toBeUndefined()
@@ -443,10 +438,7 @@ describe(
             'ethereum',
             '--private-key',
             TEST_ETH_PRIVATE_KEY,
-            '--arns-name',
-            'test-app',
-            '--undername',
-            '@',
+            '--no-dedupe',
           ])
 
           expect(result.error).toBeUndefined()
@@ -461,14 +453,11 @@ describe(
             'ethereum',
             '--private-key',
             TEST_ETH_PRIVATE_KEY,
-            '--arns-name',
-            'test-app',
-            '--undername',
-            '@',
             '--on-demand',
             'base-eth',
             '--max-token-amount',
             '0.4',
+            '--no-dedupe',
           ])
 
           expect(result.error).toBeUndefined()
@@ -492,12 +481,8 @@ describe(
           'deploy',
           '--deploy-file',
           './tests/fixtures/test-app/index.html',
-          '--wallet',
+          '--upload-wallet',
           './tests/fixtures/test_wallet.json',
-          '--arns-name',
-          'test-app',
-          '--undername',
-          '@',
           '--dedupe-cache-max-entries',
           '10',
         ])
@@ -517,12 +502,8 @@ describe(
           'deploy',
           '--deploy-file',
           './tests/fixtures/test-app/index.html',
-          '--wallet',
+          '--upload-wallet',
           './tests/fixtures/test_wallet.json',
-          '--arns-name',
-          'test-app',
-          '--undername',
-          '@',
           '--dedupe-cache-max-entries',
           '10',
         ])
@@ -554,12 +535,8 @@ describe(
           'deploy',
           '--deploy-folder',
           './tests/fixtures/test-app',
-          '--wallet',
+          '--upload-wallet',
           './tests/fixtures/test_wallet.json',
-          '--arns-name',
-          'test-app',
-          '--undername',
-          '@',
           '--dedupe-cache-max-entries',
           '10',
         ])
@@ -580,12 +557,8 @@ describe(
           'deploy',
           '--deploy-folder',
           './tests/fixtures/test-app',
-          '--wallet',
+          '--upload-wallet',
           './tests/fixtures/test_wallet.json',
-          '--arns-name',
-          'test-app',
-          '--undername',
-          '@',
           '--dedupe-cache-max-entries',
           '10',
         ])
@@ -617,12 +590,8 @@ describe(
           'deploy',
           '--deploy-file',
           './tests/fixtures/test-app/index.html',
-          '--wallet',
+          '--upload-wallet',
           './tests/fixtures/test_wallet.json',
-          '--arns-name',
-          'test-app',
-          '--undername',
-          '@',
           '--no-dedupe',
         ])
 
@@ -653,12 +622,8 @@ describe(
           'deploy',
           '--deploy-folder',
           './tests/fixtures/test-app',
-          '--wallet',
+          '--upload-wallet',
           './tests/fixtures/test_wallet.json',
-          '--arns-name',
-          'test-app',
-          '--undername',
-          '@',
           '--dedupe-cache-max-entries',
           '0',
         ])
@@ -694,12 +659,9 @@ describe(
             'deploy',
             '--deploy-file',
             largeFilePath,
-            '--wallet',
+            '--upload-wallet',
             './tests/fixtures/test_wallet.json',
-            '--arns-name',
-            'test-app',
-            '--undername',
-            '@',
+            '--no-dedupe',
           ])
 
           expect(error).toBeDefined()
@@ -737,12 +699,9 @@ describe(
             'deploy',
             '--deploy-folder',
             largeFolderPath,
-            '--wallet',
+            '--upload-wallet',
             './tests/fixtures/test_wallet.json',
-            '--arns-name',
-            'test-app',
-            '--undername',
-            '@',
+            '--no-dedupe',
           ])
 
           expect(error).toBeDefined()

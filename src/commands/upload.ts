@@ -23,12 +23,12 @@ export default class Upload extends Command {
   static override description = 'Upload a file or folder to Arweave via Turbo without updating ArNS'
 
   static override examples = [
-    '<%= config.bin %> upload --wallet ./wallet.json',
-    '<%= config.bin %> upload --wallet ./wallet.json --deploy-folder ./dist',
-    '<%= config.bin %> upload --wallet ./wallet.json --deploy-file ./dist/index.html',
+    '<%= config.bin %> upload --upload-wallet ./wallet.json',
+    '<%= config.bin %> upload --upload-wallet ./wallet.json --deploy-folder ./dist',
+    '<%= config.bin %> upload --upload-wallet ./wallet.json --deploy-file ./dist/index.html',
     '<%= config.bin %> upload --private-key "$(cat wallet.json)" --on-demand ario --max-token-amount 1.5',
-    '<%= config.bin %> upload --wallet ./wallet.json --uploader https://up.arweave.net',
-    '<%= config.bin %> upload --wallet ./wallet.json --uploader-type hyperbeam --uploader https://hyperbeam.example.com',
+    '<%= config.bin %> upload --upload-wallet ./wallet.json --uploader https://up.arweave.net',
+    '<%= config.bin %> upload --upload-wallet ./wallet.json --uploader-type hyperbeam --uploader https://hyperbeam.example.com',
   ]
 
   static override flags = extractFlags(uploadFlagConfigs)
@@ -37,7 +37,8 @@ export default class Upload extends Command {
     try {
       const { flags } = await this.parse(Upload)
 
-      const interactive = !flags.wallet && !flags['private-key'] && !process.env.DEPLOY_KEY?.trim()
+      const interactive =
+        !flags['upload-wallet'] && !flags['private-key'] && !process.env.DEPLOY_KEY?.trim()
 
       if (interactive) {
         this.log(chalk.bold(chalk.cyan('\nInteractive upload mode\n')))
@@ -49,10 +50,10 @@ export default class Upload extends Command {
 
       let walletConfig: { privateKey?: string; wallet?: string } = {
         privateKey: baseConfig['private-key'],
-        wallet: baseConfig.wallet,
+        wallet: baseConfig['upload-wallet'],
       }
 
-      if (interactive && !baseConfig.wallet && !baseConfig['private-key']) {
+      if (interactive && !baseConfig['upload-wallet'] && !baseConfig['private-key']) {
         const config = await getWalletConfig()
         walletConfig = {
           privateKey: config.privateKey,
@@ -107,7 +108,7 @@ export default class Upload extends Command {
         deployKey = process.env.DEPLOY_KEY || ''
         if (!deployKey) {
           this.error(
-            'DEPLOY_KEY environment variable not set. Use --wallet, --private-key, or set DEPLOY_KEY',
+            'DEPLOY_KEY environment variable not set. Use --upload-wallet, --private-key, or set DEPLOY_KEY',
           )
         }
       }

@@ -52,12 +52,14 @@
     "oclif.manifest.json"
   ],
   "dependencies": {
-    "@ar.io/sdk": "^3.22.1",
+    "@ar.io/sdk": "4.0.0-solana.14",
     "@ardrive/turbo-sdk": "^1.39.1",
     "@dha-team/arbundles": "^1.0.4",
     "@inquirer/prompts": "^7.2.0",
     "@oclif/core": "^4.0.30",
     "@permaweb/aoconnect": "^0.0.85",
+    "@solana/kit": "^6.9.0",
+    "bs58": "^6.0.0",
     "hyperbalance": "github:xylophonez/hyperbalance#main",
     "mime-types": "^3.0.1",
     "ora": "^8.1.1",

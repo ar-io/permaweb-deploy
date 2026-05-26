@@ -1,5 +1,6 @@
-import { ArweaveSigner } from '@ar.io/sdk'
-import { EthereumSigner } from '@ardrive/turbo-sdk'
+import { ArweaveSigner, EthereumSigner } from '@ardrive/turbo-sdk'
+import { createKeyPairSignerFromBytes } from '@solana/kit'
+import bs58 from 'bs58'
 
 import type { SignerType } from '../types/index.js'
 
@@ -40,4 +41,12 @@ export function createSigner(sigType: SignerType, deployKey: string) {
       )
     }
   }
+}
+
+/**
+ * Create a Solana TransactionSigner from a base58-encoded private key.
+ */
+export async function createSolanaSigner(privateKeyBase58: string) {
+  const secretKey = bs58.decode(privateKeyBase58)
+  return createKeyPairSignerFromBytes(secretKey)
 }
