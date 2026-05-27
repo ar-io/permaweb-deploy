@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@ar.io/sdk':
-        specifier: 4.0.0-solana.14
-        version: 4.0.0-solana.14(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@6.0.6)
+        specifier: 4.0.0-solana.16
+        version: 4.0.0-solana.16(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@6.0.6)
       '@ardrive/turbo-sdk':
         specifier: ^1.39.1
         version: 1.41.0(@solana/sysvars@6.9.0(typescript@5.9.3))(@tanstack/query-core@5.95.2)(@tanstack/react-query@5.95.2(react@18.3.1))(bufferutil@4.1.0)(react@18.3.1)(typescript@5.9.3)(utf-8-validate@6.0.6)
@@ -145,13 +145,13 @@ packages:
     resolution: {integrity: sha512-30iZtAPgz+LTIYoeivqYo853f02jBYSd5uGnGpkFV0M3xOt9aN73erkgYAmZU43x4VfqcnLxW9Kpg3R5LC4YYw==}
     engines: {node: '>=6.0.0'}
 
-  '@ar.io/sdk@4.0.0-solana.14':
-    resolution: {integrity: sha512-6Z1/4mclslBh2AZTK3rpHlYIVmX6McF5Y0t7fMEmmcj10deOJe+Mc6fGD7cWJUp2cQzwzOkozl4SqujEKtheQw==}
+  '@ar.io/sdk@4.0.0-solana.16':
+    resolution: {integrity: sha512-gGspSHZJRtA086MhVFWSpKfB9tQgWq2H6oP8XfIjWr1ms/6vIWu38vYc6uyE8IP12aE52WeRSs1+cdVkt//K2A==}
     engines: {node: '>=18'}
     hasBin: true
 
-  '@ar.io/solana-contracts@0.1.0-devnet.0':
-    resolution: {integrity: sha512-MzdoB2lBHWNqGRi5Ki7a8legTv8YuoymwuahPSQr6lk75UMr7dMz5VWF2ypXLv2GJZODz69ChNSd/eTP7X4n8g==}
+  '@ar.io/solana-contracts@0.3.0':
+    resolution: {integrity: sha512-mqJOmGf9LNDXi/uDNV1fjEOmPFQr4RhxpO5qlKOSou9DKaI35p8b4XuoWcncj0sU+qqVKn4CQUe3eYf/GjLWrg==}
     peerDependencies:
       '@solana/kit': '>=6 <7'
 
@@ -6578,9 +6578,9 @@ snapshots:
       '@jridgewell/gen-mapping': 0.3.13
       '@jridgewell/trace-mapping': 0.3.31
 
-  '@ar.io/sdk@4.0.0-solana.14(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@6.0.6)':
+  '@ar.io/sdk@4.0.0-solana.16(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@6.0.6)':
     dependencies:
-      '@ar.io/solana-contracts': 0.1.0-devnet.0(@solana/kit@6.9.0(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@6.0.6))
+      '@ar.io/solana-contracts': 0.3.0(@solana/kit@6.9.0(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@6.0.6))
       '@solana-program/compute-budget': 0.15.0(@solana/kit@6.9.0(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@6.0.6))
       '@solana-program/token': 0.13.0(@solana/kit@6.9.0(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@6.0.6))
       '@solana/kit': 6.9.0(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@6.0.6)
@@ -6594,9 +6594,11 @@ snapshots:
       - typescript
       - utf-8-validate
 
-  '@ar.io/solana-contracts@0.1.0-devnet.0(@solana/kit@6.9.0(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@6.0.6))':
+  '@ar.io/solana-contracts@0.3.0(@solana/kit@6.9.0(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@6.0.6))':
     dependencies:
+      '@noble/hashes': 1.8.0
       '@solana/kit': 6.9.0(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@6.0.6)
+      bs58: 6.0.0
 
   '@ardrive/turbo-sdk@1.41.0(@solana/sysvars@6.9.0(typescript@5.9.3))(@tanstack/query-core@5.95.2)(@tanstack/react-query@5.95.2(react@18.3.1))(bufferutil@4.1.0)(react@18.3.1)(typescript@5.9.3)(utf-8-validate@6.0.6)':
     dependencies:
@@ -13235,7 +13237,7 @@ snapshots:
     dependencies:
       '@adraffy/ens-normalize': 1.11.1
       '@noble/curves': 1.8.1
-      '@noble/hashes': 1.7.1
+      '@noble/hashes': 1.8.0
       '@scure/bip32': 1.6.2
       '@scure/bip39': 1.5.4
       abitype: 1.0.8(typescript@5.9.3)(zod@3.25.76)

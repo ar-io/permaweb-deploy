@@ -31,6 +31,8 @@ export default defineConfig({
         '@inquirer/prompts',
         '@oclif/core',
         '@permaweb/aoconnect',
+        '@solana/kit',
+        'bs58',
         'mime-types',
         'ora',
         /^node:.*/,

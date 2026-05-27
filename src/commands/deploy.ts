@@ -1,13 +1,13 @@
 import fs from 'node:fs'
 
-import { ANT, ARIO } from '@ar.io/sdk'
+import { ANT, ARIO, DEVNET_PROGRAM_IDS } from '@ar.io/sdk'
 import { Command } from '@oclif/core'
 import { createSolanaRpc, createSolanaRpcSubscriptions } from '@solana/kit'
 import ora from 'ora'
 
 import { type DeployConfig, deployFlagConfigs } from '../constants/flags.js'
 import { promptAdvancedOptions } from '../prompts/arns.js'
-import { getUploadWalletConfig } from '../prompts/wallet.js'
+import { getUploadWalletConfig, promptArnsWallet } from '../prompts/wallet.js'
 import { chalk } from '../utils/chalk.js'
 import { extractFlags, resolveConfig } from '../utils/config-resolver.js'
 import { type DisplayRow, formatDisplayRows, formatUploadError } from '../utils/display.js'
@@ -77,6 +77,11 @@ export default class Deploy extends Command {
         }
       }
 
+      let arnsWalletKey = baseConfig['arns-wallet'] || process.env.ARNS_WALLET || ''
+      if (useArns && !arnsWalletKey && process.stdin.isTTY) {
+        arnsWalletKey = await promptArnsWallet()
+      }
+
       let advancedOptions:
         | {
             maxTokenAmount?: string
@@ -103,7 +108,7 @@ export default class Deploy extends Command {
 
       const deployConfig: DeployConfig = {
         'arns-name': baseConfig['arns-name'],
-        'arns-wallet': baseConfig['arns-wallet'],
+        'arns-wallet': arnsWalletKey || baseConfig['arns-wallet'],
         'dedupe-cache-max-entries': effectiveCacheMaxEntries,
         'deploy-file': baseConfig['deploy-file'],
         'deploy-folder': baseConfig['deploy-folder'],
@@ -205,9 +210,7 @@ export default class Deploy extends Command {
           this.error('--use-arns requires --arns-name')
         }
 
-        const arnsWalletKey =
-          deployConfig['arns-wallet'] || process.env.ARNS_WALLET || ''
-        if (!arnsWalletKey) {
+        if (!deployConfig['arns-wallet']) {
           this.error(
             'ArNS operations require a Solana private key. Use --arns-wallet <base58-key> or set the ARNS_WALLET environment variable.',
           )
@@ -216,7 +219,7 @@ export default class Deploy extends Command {
         const spinner = ora()
 
         spinner.start('Initializing Solana signer')
-        const solanaSigner = await createSolanaSigner(arnsWalletKey)
+        const solanaSigner = await createSolanaSigner(deployConfig['arns-wallet'])
         spinner.succeed('Solana signer initialized')
 
         const rpcUrl = deployConfig['solana-rpc-url']
@@ -224,7 +227,15 @@ export default class Deploy extends Command {
         const rpcSubscriptions = createSolanaRpcSubscriptions(wsUrlFromRpcUrl(rpcUrl))
 
         spinner.start('Initializing ARIO')
-        const ario = ARIO.init({ rpc })
+        const programIds = deployConfig.devnet
+          ? {
+              antProgramId: DEVNET_PROGRAM_IDS.ant,
+              arnsProgramId: DEVNET_PROGRAM_IDS.arns,
+              coreProgramId: DEVNET_PROGRAM_IDS.core,
+              garProgramId: DEVNET_PROGRAM_IDS.gar,
+            }
+          : {}
+        const ario = ARIO.init({ rpc, ...programIds })
         spinner.succeed('ARIO initialized')
 
         spinner.start(`Fetching ArNS record for ${chalk.yellow(arnsName)}`)
@@ -247,6 +258,7 @@ export default class Deploy extends Command {
           rpc,
           rpcSubscriptions,
           signer: solanaSigner,
+          ...(deployConfig.devnet ? { antProgramId: DEVNET_PROGRAM_IDS.ant } : {}),
         })
 
         await ant.setRecord({
